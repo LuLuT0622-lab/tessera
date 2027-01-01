@@ -45,4 +45,13 @@ apple_tile.putalpha(rounded_mask(180))
 apple_bg.paste(apple_tile, (0, 0), apple_tile)
 apple_bg.save(OUT / "apple-touch-icon.png")
 
-print("icons written to", OUT)
+# Multi-size favicon.ico at repo root so browsers reliably pick up the marble icon.
+ico_src = cropped.resize((256, 256), Image.LANCZOS).convert("RGBA")
+ico_src.putalpha(rounded_mask(256))
+ico_src.save(
+    ROOT / "favicon.ico",
+    format="ICO",
+    sizes=[(16, 16), (32, 32), (48, 48), (64, 64)],
+)
+
+print("icons written to", OUT, "and", ROOT / "favicon.ico")

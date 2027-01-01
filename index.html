@@ -7,8 +7,10 @@
   <meta name="description" content="Tessera — every day is a tile, a year becomes a mosaic.">
   <meta id="themeColor" name="theme-color" content="#f5f2eb">
   <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" type="image/png" href="icons/favicon-64.png">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="64x64" href="icons/favicon-64.png?v=4">
+  <link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png?v=4">
+  <link rel="shortcut icon" href="favicon.ico?v=4">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png?v=4">
   <link rel="stylesheet" href="styles.css">
   <script>
     try {
@@ -20,10 +22,11 @@
   </script>
 </head>
 <body>
+  <canvas id="seasonCanvas" class="season-canvas" aria-hidden="true"></canvas>
   <div class="app">
     <aside class="sidebar panel">
       <div class="brand">
-        <img src="icons/icon-192.png" alt="" width="30" height="30">
+        <img src="icons/icon-192.png?v=4" alt="" width="30" height="30">
         <span>Tessera</span>
       </div>
       <div id="habitList" class="habit-list"></div>
@@ -117,6 +120,13 @@
           <button data-week="0">周日</button>
         </div>
       </div>
+      <div class="setting-line">
+        <span>四季背景</span>
+        <div class="segmented" id="seasonSeg">
+          <button data-season-fx="1">开</button>
+          <button data-season-fx="0">关</button>
+        </div>
+      </div>
       <div class="dialog-actions">
         <button class="btn danger sm push-left" data-action="reset-all">清空数据</button>
         <button type="button" class="btn primary" data-close>完成</button>
@@ -131,6 +141,7 @@
   <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
 
   <script src="icons.js"></script>
+  <script src="seasons.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

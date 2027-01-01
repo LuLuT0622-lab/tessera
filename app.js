@@ -62,33 +62,26 @@
     });
     return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2] > 0.45 ? 'rgba(0,0,0,.75)' : '#fff';
   }
-  function wavePath(y, amp, invert = false) {
+  function wavePathV(x, amp, invert = false) {
     const a = invert ? -amp : amp;
-    return `M0,${y} C25,${y - a} 25,${y + a} 50,${y} C75,${y - a} 75,${y + a} 100,${y} C125,${y - a} 125,${y + a} 150,${y} C175,${y - a} 175,${y + a} 200,${y} L200,100 L0,100 Z`;
+    return `M${x},0 C${x - a},25 ${x + a},25 ${x},50 C${x - a},75 ${x + a},75 ${x},100 C${x - a},125 ${x + a},125 ${x},150 C${x - a},175 ${x + a},175 ${x},200 L100,200 L100,0 Z`;
   }
   function waveHTML(colors) {
     const n = colors.length;
-    const amp = n === 2 ? 9 : Math.max(4, Math.round(14 / n));
+    const amp = n === 2 ? 6 : Math.max(3, Math.round(10 / n));
     let layers = '';
     for (let i = 1; i < n; i++) {
-      const y = (i / n) * 100;
-      layers += `<svg class="wave-svg back" viewBox="0 0 200 100" preserveAspectRatio="none"><path d="${wavePath(y - 3.5, amp * 0.85, true)}" fill="${colors[i]}" opacity="0.42"/></svg>`
-        + `<svg class="wave-svg front" viewBox="0 0 200 100" preserveAspectRatio="none"><path d="${wavePath(y, amp, false)}" fill="${colors[i]}"/></svg>`;
+      const x = (i / n) * 100;
+      layers += `<svg class="wave-svg back" viewBox="0 0 100 200" preserveAspectRatio="none"><path d="${wavePathV(x - 2.6, amp * 0.85, true)}" fill="${colors[i]}" opacity="0.42"/></svg>`
+        + `<svg class="wave-svg front" viewBox="0 0 100 200" preserveAspectRatio="none"><path d="${wavePathV(x, amp, false)}" fill="${colors[i]}"/></svg>`;
     }
     return `<span class="wave-bg" aria-hidden="true">${layers}</span>`;
   }
-  function longestStreakInYear(hid, y) {
-    const prefix = y + '-';
-    const dates = Object.keys(data.records[hid] || {}).filter((k) => k.startsWith(prefix)).sort();
-    let best = 0, cur = 0, prevMs = null;
-    for (const k of dates) {
-      const [yy, mm, dd] = k.split('-').map(Number);
-      const ms = Date.UTC(yy, mm - 1, dd);
-      cur = prevMs !== null && ms - prevMs === 86400000 ? cur + 1 : 1;
-      if (cur > best) best = cur;
-      prevMs = ms;
-    }
-    return best;
+  function seasonOf(m) {
+    if (m >= 2 && m <= 4) return 'spring';
+    if (m >= 5 && m <= 7) return 'summer';
+    if (m >= 8 && m <= 10) return 'autumn';
+    return 'winter';
   }
   const tile = (h, size = '', solid = false) =>
     `<span class="tile ${size}${solid ? ' solid' : ''}" style="--c:${h.color};--ink:${inkFor(h.color)}">${icon(h.icon)}</span>`;
@@ -100,7 +93,7 @@
       version: 2,
       habits: [],
       records: {},
-      settings: { theme: 'system', weekStart: 1, selected: 'all', lastBackupAt: null, backupSnoozeUntil: null, createdAt: Date.now() },
+      settings: { theme: 'system', weekStart: 1, seasonFx: true, selected: 'all', lastBackupAt: null, backupSnoozeUntil: null, createdAt: Date.now() },
     };
   }
 
@@ -135,6 +128,7 @@
     const s = out.settings;
     if (!['system', 'light', 'dark'].includes(s.theme)) s.theme = 'system';
     s.weekStart = Number(s.weekStart) === 0 ? 0 : 1;
+    s.seasonFx = s.seasonFx !== false;
     if (s.selected !== 'all' && !out.habits.some((h) => h.id === s.selected)) s.selected = 'all';
     return out;
   }
@@ -290,10 +284,8 @@
       html += goalStat(h, yearTotal);
     } else {
       const best = yearTotal ? series.indexOf(Math.max(...series)) : -1;
-      const streak = longestStreakInYear(h.id, y);
       html += stat(`${y} 全年`, yearTotal, { color: h.color, tint: true, bump: true });
       html += goalStat(h, yearTotal);
-      html += stat('最长连续', streak > 0 ? `${streak}<small> 天</small>` : '—');
       html += stat('最佳月份', best >= 0 ? `${best + 1}<small>月 · ${series[best]} 次</small>` : '—');
     }
     return `<div class="stats-strip">${html}</div>`;
@@ -358,24 +350,7 @@
       }).join('')}</section>`;
       return `${strip}<section class="panel year-card"><div class="year-grid">${grid}</div></section>`;
     }
-    const series = [{ color: habitById(sel).color, counts }];
-    return `<section class="panel year-card"><div class="year-grid">${grid}</div></section>`
-      + `<section class="panel chart-card"><h4 class="card-title">每月</h4>${chartHTML(series)}</section>`;
-  }
-
-  function chartHTML(series) {
-    const y = ui.year, t = now();
-    const totals = new Array(12).fill(0).map((_, m) => series.reduce((s, x) => s + x.counts[m], 0));
-    const max = Math.max(1, ...totals);
-    let html = '<div class="chart">';
-    for (let m = 0; m < 12; m++) {
-      const segs = series.filter((x) => x.counts[m])
-        .map((x) => `<span class="seg" style="height:${((x.counts[m] / max) * 100).toFixed(2)}%;background:${x.color};animation-delay:${m * 25}ms"></span>`).join('');
-      const cur = y === t.getFullYear() && m === t.getMonth();
-      html += `<button class="bar-col${cur ? ' current' : ''}" data-goto-month="${m}" title="${m + 1}月 · ${totals[m]}">`
-        + `<span class="bar-val">${totals[m] || ''}</span><span class="bar-track">${segs}</span><span class="bar-label">${m + 1}</span></button>`;
-    }
-    return html + '</div>';
+    return `<section class="panel year-card"><div class="year-grid">${grid}</div></section>`;
   }
 
   function emptyHTML() {
@@ -395,15 +370,22 @@
     if (show) el.bannerText.textContent = s.lastBackupAt ? `已 ${days} 天未备份` : '还没有备份过数据';
   }
 
-  /* ---------------- Theme ---------------- */
+  /* ---------------- Theme & Seasons ---------------- */
   const darkMQ = window.matchMedia('(prefers-color-scheme: dark)');
   const resolvedTheme = () => (data.settings.theme === 'system' ? (darkMQ.matches ? 'dark' : 'light') : data.settings.theme);
+  function syncSeason() {
+    if (!window.TesseraSeasons) return;
+    const m = ui.mode === 'month' ? ui.month : now().getMonth();
+    window.TesseraSeasons.set({ season: seasonOf(m), theme: resolvedTheme(), enabled: data.settings.seasonFx });
+  }
   function applyTheme() {
     const r = resolvedTheme();
     document.documentElement.dataset.theme = r;
     $('#themeColor').setAttribute('content', r === 'dark' ? '#111114' : '#f5f2eb');
     el.themeBtn.innerHTML = icon(r === 'dark' ? 'moon' : 'sun');
     $$('#weekSeg button').forEach((b) => b.classList.toggle('on', Number(b.dataset.week) === data.settings.weekStart));
+    $$('#seasonSeg button').forEach((b) => b.classList.toggle('on', (b.dataset.seasonFx === '1') === data.settings.seasonFx));
+    syncSeason();
   }
   darkMQ.addEventListener('change', () => { if (data.settings.theme === 'system') applyTheme(); });
 
@@ -527,6 +509,7 @@
     renderSidebar();
     renderHeader();
     renderView('fade');
+    syncSeason();
   }
   function goToMonth(m) {
     ui.month = m;
@@ -535,6 +518,7 @@
     renderSidebar();
     renderHeader();
     renderView('fade');
+    syncSeason();
   }
   function step(dir) {
     closePopover();
@@ -547,6 +531,7 @@
     renderSidebar();
     renderHeader();
     renderView(dir < 0 ? 'left' : 'right');
+    syncSeason();
   }
   function goToday() {
     const t = now();
@@ -557,6 +542,7 @@
     renderSidebar();
     renderHeader();
     if (!same) renderView('fade');
+    syncSeason();
     const cell = el.view.querySelector(`[data-date="${currentToday}"]`);
     if (cell) {
       cell.classList.remove('flash'); void cell.offsetWidth; cell.classList.add('flash');
@@ -719,7 +705,7 @@
       exportedAt: new Date().toISOString(),
       habits: data.habits,
       records: Object.fromEntries(data.habits.map((h) => [h.id, Object.keys(data.records[h.id] || {}).sort()])),
-      settings: { weekStart: data.settings.weekStart },
+      settings: { weekStart: data.settings.weekStart, seasonFx: data.settings.seasonFx },
     };
     const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
     const a = document.createElement('a');
@@ -741,7 +727,7 @@
     let parsed;
     try { parsed = JSON.parse(await file.text()); } catch (e) { toast('文件格式不正确'); return; }
     if (!parsed || !Array.isArray(parsed.habits)) { toast('文件中没有打卡数据'); return; }
-    const incoming = normalize({ habits: parsed.habits, records: parsed.records });
+    const incoming = normalize({ habits: parsed.habits, records: parsed.records, settings: parsed.settings });
     const nRec = incoming.habits.reduce((n, h) => n + Object.keys(incoming.records[h.id]).length, 0);
     const choice = await confirmBox({
       title: '导入备份',
@@ -753,6 +739,7 @@
       data.habits = incoming.habits;
       data.records = incoming.records;
       data.settings.selected = 'all';
+      if (parsed.settings && typeof parsed.settings.seasonFx === 'boolean') data.settings.seasonFx = parsed.settings.seasonFx;
     } else {
       incoming.habits.forEach((h) => {
         if (!habitById(h.id)) { data.habits.push(h); data.records[h.id] = {}; }
@@ -771,7 +758,7 @@
       buttons: [{ label: '取消', value: false }, { label: '清空', value: true, kind: 'danger solid' }],
     });
     if (!ok) return;
-    const keep = { theme: data.settings.theme, weekStart: data.settings.weekStart };
+    const keep = { theme: data.settings.theme, weekStart: data.settings.weekStart, seasonFx: data.settings.seasonFx };
     data = defaultData();
     Object.assign(data.settings, keep);
     save();
@@ -947,6 +934,8 @@
   el.settingsDialog.addEventListener('click', (e) => {
     const wk = e.target.closest('[data-week]');
     if (wk) { data.settings.weekStart = Number(wk.dataset.week); save(); renderAll(); return; }
+    const sx = e.target.closest('[data-season-fx]');
+    if (sx) { data.settings.seasonFx = sx.dataset.seasonFx === '1'; save(); applyTheme(); return; }
     const a = e.target.closest('[data-action]');
     if (!a) return;
     if (a.dataset.action === 'export') exportData();
