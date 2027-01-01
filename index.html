@@ -3,88 +3,79 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>年度打卡</title>
-  <meta name="description" content="按事项打卡的年度日历，统计全年完成次数。">
-  <meta id="themeColor" name="theme-color" content="#f5f5f7">
+  <title>Tessera</title>
+  <meta name="description" content="Tessera — every day is a tile, a year becomes a mosaic.">
+  <meta id="themeColor" name="theme-color" content="#f4f4f7">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" type="image/png" href="icons/favicon-64.png">
   <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
   <link rel="stylesheet" href="styles.css">
   <script>
-    // Apply theme before first paint to avoid a flash.
     try {
-      var s = (JSON.parse(localStorage.getItem('nianduka.v1')) || {}).settings || {};
-      var t = s.theme || 'system';
-      if (t === 'system') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+      var raw = localStorage.getItem('tessera.v1') || localStorage.getItem('nianduka.v1');
+      var t = ((JSON.parse(raw) || {}).settings || {}).theme;
+      if (t !== 'light' && t !== 'dark') t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
       document.documentElement.dataset.theme = t;
     } catch (e) {}
   </script>
 </head>
 <body>
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+
   <div class="app">
-    <header class="topbar">
+    <aside class="sidebar panel">
       <div class="brand">
-        <img src="icons/favicon-64.png" alt="" width="26" height="26">
-        <span>年度打卡</span>
+        <img src="icons/favicon-64.png" alt="" width="28" height="28">
+        <span>Tessera</span>
+      </div>
+      <div id="habitList" class="habit-list"></div>
+      <button class="add-habit" data-action="add-habit"><span class="ic-wrap" data-icon="plus"></span>新建事项</button>
+    </aside>
+
+    <main class="main">
+      <header class="topbar">
+        <button id="habitPicker" class="habit-picker" aria-label="选择事项"></button>
+
+        <div class="nav">
+          <button id="prevBtn" class="icon-btn" aria-label="上一页" data-icon="chevron-left"></button>
+          <div id="periodLabel" class="period"></div>
+          <button id="nextBtn" class="icon-btn" aria-label="下一页" data-icon="chevron-right"></button>
+          <button id="todayBtn" class="pill-btn">今天</button>
+        </div>
+
+        <div class="actions">
+          <div class="mode-switch" id="modeSwitch" role="tablist">
+            <span class="mode-thumb"></span>
+            <button data-mode="month" role="tab">月</button>
+            <button data-mode="year" role="tab">年</button>
+          </div>
+          <button id="installBtn" class="pill-btn accent" hidden>安装</button>
+          <button id="themeBtn" class="icon-btn" aria-label="切换深浅色"></button>
+          <button id="settingsBtn" class="icon-btn" aria-label="设置" data-icon="settings"></button>
+        </div>
+      </header>
+
+      <div id="backupBanner" class="banner" hidden>
+        <span id="backupBannerText"></span>
+        <button class="pill-btn accent" data-action="export">备份</button>
+        <button class="icon-btn sm" data-action="snooze-backup" aria-label="稍后" data-icon="x"></button>
       </div>
 
-      <div class="nav">
-        <button id="prevBtn" class="icon-btn" aria-label="上一页" title="上一页 (←)">
-          <svg viewBox="0 0 24 24"><path d="M15 6l-6 6 6 6"/></svg>
-        </button>
-        <button id="periodLabel" class="period" title="返回全年"></button>
-        <button id="nextBtn" class="icon-btn" aria-label="下一页" title="下一页 (→)">
-          <svg viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
-        </button>
-        <button id="todayBtn" class="pill-btn" title="回到今天 (T)">今天</button>
-      </div>
-
-      <div class="actions">
-        <button id="installBtn" class="pill-btn accent" hidden>安装到电脑</button>
-        <button id="themeBtn" class="icon-btn" aria-label="切换主题"></button>
-        <button id="settingsBtn" class="icon-btn" aria-label="设置与备份" title="设置与备份">
-          <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>
-        </button>
-      </div>
-    </header>
-
-    <div id="backupBanner" class="banner" hidden>
-      <span id="backupBannerText"></span>
-      <span class="banner-actions">
-        <button class="pill-btn accent" data-action="export">立即备份</button>
-        <button class="pill-btn" data-action="snooze-backup">稍后提醒</button>
-      </span>
-    </div>
-
-    <nav id="habitBar" class="habit-bar" aria-label="事项"></nav>
-
-    <main class="layout">
-      <section id="calendar" class="card calendar"></section>
-      <aside id="stats" class="card stats"></aside>
+      <div id="view" class="view"></div>
     </main>
   </div>
 
   <!-- 新建 / 编辑事项 -->
-  <dialog id="habitDialog">
+  <dialog id="habitDialog" class="glass">
     <form id="habitForm" class="dialog-body" novalidate>
-      <h3 id="habitDialogTitle">新建事项</h3>
-
-      <div class="habit-preview" id="habitPreview">
-        <span class="hp-emoji" id="hpEmoji"></span>
-        <span class="hp-name" id="hpName"></span>
+      <div class="editor-head">
+        <span id="hpTile" class="tile lg"></span>
+        <input id="hfName" class="name-input" maxlength="20" autocomplete="off" placeholder="事项名称">
       </div>
 
-      <label class="field">
-        <span class="field-label">名称</span>
-        <input id="hfName" maxlength="20" autocomplete="off" placeholder="例如：跑步、阅读、早睡">
-      </label>
-
       <div class="field">
-        <span class="field-label">图标 <em>可以直接输入任意 emoji（Win + . 打开表情面板）</em></span>
-        <div class="emoji-row">
-          <input id="hfEmoji" class="emoji-input" maxlength="12" autocomplete="off" aria-label="自定义 emoji">
-          <div id="emojiGrid" class="emoji-grid"></div>
-        </div>
+        <span class="field-label">图标</span>
+        <div id="iconGrid" class="icon-grid"></div>
       </div>
 
       <div class="field">
@@ -92,99 +83,56 @@
         <div id="colorGrid" class="color-grid"></div>
       </div>
 
-      <label class="field">
-        <span class="field-label">年度目标 <em>可选，例如 200 次</em></span>
+      <label class="field goal-field">
+        <span class="field-label">年度目标</span>
         <span class="goal-input">
-          <input id="hfGoal" type="number" min="1" max="9999" inputmode="numeric" placeholder="不设置">
-          <span>次 / 年</span>
+          <input id="hfGoal" type="number" min="1" max="9999" inputmode="numeric" placeholder="—">
+          <span>次</span>
         </span>
       </label>
 
       <div class="dialog-actions">
-        <button type="button" id="hfDelete" class="btn danger push-left">删除事项</button>
+        <button type="button" id="hfDelete" class="btn danger push-left">删除</button>
         <button type="button" class="btn" data-close>取消</button>
         <button type="submit" class="btn primary">保存</button>
       </div>
     </form>
   </dialog>
 
-  <!-- “全部”视图下某一天的打卡面板 -->
-  <dialog id="dayDialog">
+  <!-- 设置 -->
+  <dialog id="settingsDialog" class="glass">
     <div class="dialog-body">
-      <h3 id="dayDialogTitle"></h3>
-      <p id="dayDialogHint" class="muted small"></p>
-      <div id="dayDialogList" class="day-list"></div>
+      <h3>设置</h3>
+      <div class="setting-line">
+        <span>数据备份</span>
+        <span class="row">
+          <button class="btn sm" data-action="import">导入</button>
+          <button class="btn sm primary" data-action="export">导出</button>
+        </span>
+      </div>
+      <p id="lastBackupText" class="muted small right"></p>
+      <input id="importFile" type="file" accept="application/json,.json" hidden>
+      <div class="setting-line">
+        <span>每周开始于</span>
+        <div class="segmented" id="weekSeg">
+          <button data-week="1">周一</button>
+          <button data-week="0">周日</button>
+        </div>
+      </div>
       <div class="dialog-actions">
+        <button class="btn danger sm push-left" data-action="reset-all">清空数据</button>
         <button type="button" class="btn primary" data-close>完成</button>
       </div>
     </div>
   </dialog>
 
-  <!-- 设置与备份 -->
-  <dialog id="settingsDialog">
-    <div class="dialog-body">
-      <h3>设置与备份</h3>
+  <dialog id="confirmDialog" class="glass"></dialog>
 
-      <section class="settings-group">
-        <h4>数据备份</h4>
-        <p class="muted small">打卡数据只保存在<strong>这台电脑的浏览器</strong>里。建议定期导出一份 JSON 备份，放到网盘里，换电脑或清理浏览器后可以导入恢复。</p>
-        <div class="row">
-          <button class="btn primary" data-action="export">导出备份</button>
-          <button class="btn" data-action="import">导入备份</button>
-          <input id="importFile" type="file" accept="application/json,.json" hidden>
-        </div>
-        <p id="lastBackupText" class="muted small"></p>
-      </section>
+  <div id="popover" class="popover glass" hidden></div>
+  <div id="fx" class="fx" aria-hidden="true"></div>
+  <div id="toast" class="toast glass" role="status" aria-live="polite"></div>
 
-      <section class="settings-group">
-        <h4>显示</h4>
-        <div class="setting-line">
-          <span>主题</span>
-          <div class="segmented" id="themeSeg">
-            <button data-theme-set="system">跟随系统</button>
-            <button data-theme-set="light">浅色</button>
-            <button data-theme-set="dark">深色</button>
-          </div>
-        </div>
-        <div class="setting-line">
-          <span>每周从哪天开始</span>
-          <div class="segmented" id="weekSeg">
-            <button data-week="1">周一</button>
-            <button data-week="0">周日</button>
-          </div>
-        </div>
-      </section>
-
-      <section class="settings-group">
-        <h4>固定到任务栏</h4>
-        <ol class="muted small steps">
-          <li>用 Chrome 或 Edge 打开本页面；</li>
-          <li>点地址栏右侧的「安装」图标（或右上角 ⋯ → 应用 → 安装此站点为应用）；</li>
-          <li>安装后在任务栏图标上右键 →「固定到任务栏」。</li>
-        </ol>
-      </section>
-
-      <section class="settings-group">
-        <h4>快捷键</h4>
-        <p class="muted small kbd-line"><kbd>←</kbd><kbd>→</kbd> 翻页 · <kbd>T</kbd> 今天 · <kbd>0</kbd> 全部 · <kbd>1</kbd>–<kbd>9</kbd> 切换事项 · <kbd>Esc</kbd> 返回全年</p>
-      </section>
-
-      <section class="settings-group danger-zone">
-        <h4>危险操作</h4>
-        <button class="btn danger" data-action="reset-all">清空所有数据</button>
-      </section>
-
-      <div class="dialog-actions">
-        <span class="muted small push-left" id="versionText"></span>
-        <button type="button" class="btn primary" data-close>关闭</button>
-      </div>
-    </div>
-  </dialog>
-
-  <dialog id="confirmDialog"></dialog>
-
-  <div id="toast" class="toast" role="status" aria-live="polite"></div>
-
+  <script src="icons.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

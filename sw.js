@@ -1,10 +1,11 @@
 // Offline support: serve from cache immediately, refresh the cache in the background.
 // New versions therefore show up on the next launch after an update is pushed.
-const CACHE = 'nianduka-v1';
+const CACHE = 'tessera-v2';
 const ASSETS = [
   './',
   './index.html',
   './styles.css',
+  './icons.js',
   './app.js',
   './manifest.webmanifest',
   './icons/favicon-64.png',
