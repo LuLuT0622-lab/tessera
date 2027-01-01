@@ -42,14 +42,12 @@
   const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
   const HEX_RE = /^#[0-9a-f]{6}$/i;
   const daysInMonth = (y, m) => new Date(y, m + 1, 0).getDate();
-  const daysInYear = (y) => ((y % 4 === 0 && y % 100 !== 0) || y % 400 === 0 ? 366 : 365);
   const uid = () => 'h' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
   const sum = (arr) => arr.reduce((a, b) => a + b, 0);
   const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
   const now = () => new Date();
   const todayKey = () => { const t = now(); return keyOf(t.getFullYear(), t.getMonth(), t.getDate()); };
   const parseKey = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
-  const dayOfYear = (d) => Math.round((new Date(d.getFullYear(), d.getMonth(), d.getDate()) - new Date(d.getFullYear(), 0, 1)) / 86400000) + 1;
   const fmtDay = (k) => { const d = parseKey(k); return `${d.getMonth() + 1}月${d.getDate()}日 周${WEEKDAY_NAMES[d.getDay()]}`; };
   const fmtDateTime = (ts) => { const d = new Date(ts); return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 
@@ -64,10 +62,33 @@
     });
     return 0.2126 * ch[0] + 0.7152 * ch[1] + 0.0722 * ch[2] > 0.45 ? 'rgba(0,0,0,.75)' : '#fff';
   }
-  function fillFor(colors) {
-    if (colors.length === 1) return colors[0];
-    const s = 100 / colors.length;
-    return `conic-gradient(${colors.map((c, i) => `${c} ${(i * s).toFixed(2)}% ${((i + 1) * s).toFixed(2)}%`).join(', ')})`;
+  function wavePath(y, amp, invert = false) {
+    const a = invert ? -amp : amp;
+    return `M0,${y} C25,${y - a} 25,${y + a} 50,${y} C75,${y - a} 75,${y + a} 100,${y} C125,${y - a} 125,${y + a} 150,${y} C175,${y - a} 175,${y + a} 200,${y} L200,100 L0,100 Z`;
+  }
+  function waveHTML(colors) {
+    const n = colors.length;
+    const amp = n === 2 ? 9 : Math.max(4, Math.round(14 / n));
+    let layers = '';
+    for (let i = 1; i < n; i++) {
+      const y = (i / n) * 100;
+      layers += `<svg class="wave-svg back" viewBox="0 0 200 100" preserveAspectRatio="none"><path d="${wavePath(y - 3.5, amp * 0.85, true)}" fill="${colors[i]}" opacity="0.42"/></svg>`
+        + `<svg class="wave-svg front" viewBox="0 0 200 100" preserveAspectRatio="none"><path d="${wavePath(y, amp, false)}" fill="${colors[i]}"/></svg>`;
+    }
+    return `<span class="wave-bg" aria-hidden="true">${layers}</span>`;
+  }
+  function longestStreakInYear(hid, y) {
+    const prefix = y + '-';
+    const dates = Object.keys(data.records[hid] || {}).filter((k) => k.startsWith(prefix)).sort();
+    let best = 0, cur = 0, prevMs = null;
+    for (const k of dates) {
+      const [yy, mm, dd] = k.split('-').map(Number);
+      const ms = Date.UTC(yy, mm - 1, dd);
+      cur = prevMs !== null && ms - prevMs === 86400000 ? cur + 1 : 1;
+      if (cur > best) best = cur;
+      prevMs = ms;
+    }
+    return best;
   }
   const tile = (h, size = '', solid = false) =>
     `<span class="tile ${size}${solid ? ' solid' : ''}" style="--c:${h.color};--ink:${inkFor(h.color)}">${icon(h.icon)}</span>`;
@@ -204,9 +225,8 @@
   function renderSidebar() {
     const sel = selected();
     if (!data.habits.length) { el.habitList.innerHTML = ''; return; }
-    const allCount = data.habits.reduce((n, h) => n + periodCount(h.id), 0);
     el.habitList.innerHTML =
-      `<button class="habit-item all${sel === 'all' ? ' active' : ''}" data-habit="all">${allTile()}<span class="hi-name">全部</span><span class="hi-count">${allCount}</span></button>`
+      `<button class="habit-item all${sel === 'all' ? ' active' : ''}" data-habit="all">${allTile()}<span class="hi-name">全部</span></button>`
       + data.habits.map((h) => `<button class="habit-item${sel === h.id ? ' active' : ''}" data-habit="${h.id}" draggable="true" style="--c:${h.color}" title="${esc(h.name)}">`
         + `${tile(h)}<span class="hi-name">${esc(h.name)}</span><span class="hi-count">${periodCount(h.id)}</span></button>`).join('');
   }
@@ -247,45 +267,33 @@
 
   function goalStat(h, total) {
     if (!h.goal) return '';
-    const y = ui.year, t = now();
     const pct = Math.min(100, (total / h.goal) * 100);
-    let badge = '', pace = '';
-    if (total >= h.goal) {
-      badge = `<span class="badge up">达成 ✓</span>`;
-    } else if (y === t.getFullYear()) {
-      const doy = dayOfYear(t), diy = daysInYear(y);
-      const diff = Math.round(total - (h.goal * doy) / diy);
-      badge = diff >= 0 ? `<span class="badge up">领先 ${diff}</span>` : `<span class="badge down">落后 ${-diff}</span>`;
-      pace = `<i class="pace" style="left:${((doy / diy) * 100).toFixed(2)}%"></i>`;
-    }
+    const badge = total >= h.goal
+      ? `<span class="badge up">达成 ✓</span>`
+      : `<span class="badge neutral">${Math.floor(pct)}%</span>`;
     return stat('年度目标', `${total}<small>/ ${h.goal}</small>`, {
       color: h.color, badge,
-      extra: `<div class="progress"><span style="width:${pct.toFixed(2)}%"></span>${pace}</div>`,
+      extra: `<div class="progress"><span style="width:${pct.toFixed(2)}%"></span></div>`,
     });
   }
 
-  function todayStat() {
-    if (ui.year !== now().getFullYear() || (ui.mode === 'month' && ui.month !== now().getMonth())) return '';
-    const done = data.habits.filter((h) => isDone(h.id, currentToday)).length;
-    return stat('今天', `${done}<small>/ ${data.habits.length}</small>`);
-  }
-
   function statsHTML(sel) {
+    if (sel === 'all') return '';
     const y = ui.year;
     const series = seriesFor(sel, y);
     const yearTotal = sum(series);
     const h = habitById(sel);
-    const color = h ? h.color : null;
     let html = '';
     if (ui.mode === 'month') {
-      html += stat('本月', series[ui.month], { color, tint: !!h, bump: true });
+      html += stat('本月', series[ui.month], { color: h.color, tint: true, bump: true });
       html += stat(`${y} 全年`, yearTotal);
-      html += h ? goalStat(h, yearTotal) : todayStat();
+      html += goalStat(h, yearTotal);
     } else {
       const best = yearTotal ? series.indexOf(Math.max(...series)) : -1;
-      html += stat(`${y} 全年`, yearTotal, { color, tint: !!h, bump: true });
-      if (h) html += goalStat(h, yearTotal); else html += todayStat();
-      html += stat('月均', (yearTotal / 12).toFixed(1));
+      const streak = longestStreakInYear(h.id, y);
+      html += stat(`${y} 全年`, yearTotal, { color: h.color, tint: true, bump: true });
+      html += goalStat(h, yearTotal);
+      html += stat('最长连续', streak > 0 ? `${streak}<small> 天</small>` : '—');
       html += stat('最佳月份', best >= 0 ? `${best + 1}<small>月 · ${series[best]} 次</small>` : '—');
     }
     return `<div class="stats-strip">${html}</div>`;
@@ -297,21 +305,20 @@
     let cls = `day ${kind}`, style = '', inner = `<span class="num">${d}</span>`, title = fmtDay(k);
     if (sel === 'all') {
       const done = data.habits.filter((h) => isDone(h.id, k));
-      if (done.length) {
+      if (done.length === 1) {
+        title += ' · ' + done[0].name;
+        cls += ' done';
+        style = `--fill:${done[0].color};--ink:${inkFor(done[0].color)}`;
+      } else if (done.length > 1) {
         title += ' · ' + done.map((h) => h.name).join('、');
-        if (kind === 'mini') {
-          cls += ' done' + (done.length > 1 ? ' multi' : '');
-          style = `--fill:${fillFor(done.map((h) => h.color))};--ink:${done.length === 1 ? inkFor(done[0].color) : '#fff'}`;
-        } else {
-          cls += ' has-dots';
-          inner += `<span class="dots">${done.map((h) => tile(h, '', true)).join('')}</span>`;
-        }
+        cls += ' done multi';
+        style = `--fill:${done[0].color};--ink:${kind === 'big' ? inkFor(done[0].color) : '#fff'}`;
+        inner += waveHTML(done.map((h) => h.color));
       }
     } else if (isDone(sel, k)) {
       const h = habitById(sel);
       cls += ' done';
       style = `--fill:${h.color};--ink:${inkFor(h.color)}`;
-      if (kind === 'big') inner += `<span class="cell-icon">${icon(h.icon)}</span>`;
     }
     if (k === currentToday) cls += ' today';
     if (future) cls += ' future';
@@ -334,26 +341,26 @@
     let grid = '';
     for (let m = 0; m < 12; m++) {
       const cur = y === t.getFullYear() && m === t.getMonth();
-      grid += `<div class="mini-month${cur ? ' current' : ''}"><button class="mini-title" data-goto-month="${m}"><span>${m + 1}月</span><span class="mini-count">${counts[m] || ''}</span></button>`
+      const countTag = sel === 'all' ? '' : `<span class="mini-count">${counts[m] || ''}</span>`;
+      grid += `<div class="mini-month${cur ? ' current' : ''}"><button class="mini-title" data-goto-month="${m}"><span>${m + 1}月</span>${countTag}</button>`
         + `<div class="mini-week">${labels}</div><div class="mini-days">`;
       for (let i = 0; i < monthOffset(y, m); i++) grid += '<span></span>';
       for (let d = 1; d <= daysInMonth(y, m); d++) grid += dayCell(keyOf(y, m, d), d, sel, 'mini');
       grid += '</div></div>';
     }
-    const series = sel === 'all'
-      ? data.habits.map((h) => ({ color: h.color, counts: monthlyCounts(h.id, y) }))
-      : [{ color: habitById(sel).color, counts }];
-    let side = `<section class="panel chart-card"><h4 class="card-title">每月</h4>${chartHTML(series)}</section>`;
     if (sel === 'all') {
       const rows = data.habits.map((h) => ({ h, n: sum(monthlyCounts(h.id, y)) })).sort((a, b) => b.n - a.n);
-      side += `<section class="panel rank-card"><h4 class="card-title">排行</h4>${rows.map(({ h, n }) => {
+      const strip = `<section class="rank-strip">${rows.map(({ h, n }) => {
         const pct = h.goal ? Math.min(100, (n / h.goal) * 100) : null;
-        return `<button class="rank-row" data-habit="${h.id}" style="--c:${h.color}">${tile(h)}<span class="rr-name">${esc(h.name)}</span>`
+        return `<button class="panel rank-card-item" data-habit="${h.id}" style="--c:${h.color}">${tile(h)}<span class="rr-name">${esc(h.name)}</span>`
           + `<span class="rr-count">${n}${h.goal ? `<small> / ${h.goal}</small>` : ''}</span>`
           + `${pct != null ? `<span class="progress"><span style="width:${pct.toFixed(2)}%"></span></span>` : ''}</button>`;
       }).join('')}</section>`;
+      return `${strip}<section class="panel year-card"><div class="year-grid">${grid}</div></section>`;
     }
-    return `<div class="year-layout"><section class="panel year-card"><div class="year-grid">${grid}</div></section><div class="side-col">${side}</div></div>`;
+    const series = [{ color: habitById(sel).color, counts }];
+    return `<section class="panel year-card"><div class="year-grid">${grid}</div></section>`
+      + `<section class="panel chart-card"><h4 class="card-title">每月</h4>${chartHTML(series)}</section>`;
   }
 
   function chartHTML(series) {
@@ -394,7 +401,7 @@
   function applyTheme() {
     const r = resolvedTheme();
     document.documentElement.dataset.theme = r;
-    $('#themeColor').setAttribute('content', r === 'dark' ? '#0b0b0e' : '#f4f4f7');
+    $('#themeColor').setAttribute('content', r === 'dark' ? '#111114' : '#f5f2eb');
     el.themeBtn.innerHTML = icon(r === 'dark' ? 'moon' : 'sun');
     $$('#weekSeg button').forEach((b) => b.classList.toggle('on', Number(b.dataset.week) === data.settings.weekStart));
   }

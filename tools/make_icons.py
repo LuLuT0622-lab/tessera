@@ -1,56 +1,48 @@
-"""Generate PWA icons (run: python3 tools/make_icons.py).
-A dark tile with a 3x3 mosaic of coloured tesserae."""
+"""Generate PWA icons from the marble mosaic source image (run: python3 tools/make_icons.py)."""
 from pathlib import Path
 from PIL import Image, ImageDraw
 
-OUT = Path(__file__).resolve().parent.parent / "icons"
+ROOT = Path(__file__).resolve().parent.parent
+SRC = Path(__file__).resolve().parent / "source-icon.jpeg"
+OUT = ROOT / "icons"
 OUT.mkdir(exist_ok=True)
 
-TOP = (44, 44, 56)
-BOTTOM = (18, 18, 24)
-TILES = [
-    (52, 199, 89), (48, 176, 199), (0, 122, 255),
-    (255, 149, 0), (70, 70, 84), (88, 86, 214),
-    (255, 204, 0), (255, 45, 85), (175, 82, 222),
-]
+# The marble squircle sits around (389..1609, 389..1609) on a 2000x2000 dark slate background.
+# Crop slightly inside the edge to eliminate any outer dark shadow halo.
+TILE_BOX = (393, 393, 1606, 1606)
+MASKABLE_BOX = (240, 240, 1760, 1760)
+CORNER_RATIO = 0.21
+CREAM_BG = (242, 237, 225)  # #f2ede1 matching marble edge
 
 
-def gradient(size):
-    img = Image.new("RGB", (size, size))
-    d = ImageDraw.Draw(img)
-    for y in range(size):
-        t = y / (size - 1)
-        d.line([(0, y), (size, y)], fill=tuple(int(TOP[i] + (BOTTOM[i] - TOP[i]) * t) for i in range(3)))
-    return img
-
-
-def draw_glyph(img, size, scale):
-    d = ImageDraw.Draw(img)
-    grid = size * scale
-    gap = grid * 0.09
-    cell = (grid - gap * 2) / 3
-    ox = oy = (size - grid) / 2
-    for i, color in enumerate(TILES):
-        row, col = divmod(i, 3)
-        x = ox + col * (cell + gap)
-        y = oy + row * (cell + gap)
-        d.rounded_rectangle([x, y, x + cell, y + cell], radius=cell * 0.26, fill=color + (255,))
-
-
-def make(size, maskable=False, name=None):
+def rounded_mask(size, radius_ratio=CORNER_RATIO):
     ss = size * 4
-    img = gradient(ss).convert("RGBA")
-    draw_glyph(img, ss, 0.5 if maskable else 0.6)
-    if not maskable:
-        mask = Image.new("L", (ss, ss), 0)
-        ImageDraw.Draw(mask).rounded_rectangle([0, 0, ss - 1, ss - 1], radius=ss * 0.22, fill=255)
-        img.putalpha(mask)
-    img.resize((size, size), Image.LANCZOS).save(OUT / (name or f"icon-{size}.png"))
+    mask = Image.new("L", (ss, ss), 0)
+    ImageDraw.Draw(mask).rounded_rectangle(
+        [0, 0, ss - 1, ss - 1],
+        radius=ss * radius_ratio,
+        fill=255,
+    )
+    return mask.resize((size, size), Image.LANCZOS)
 
 
-for s in (192, 512):
-    make(s)
-make(512, maskable=True, name="icon-maskable-512.png")
-make(180, maskable=True, name="apple-touch-icon.png")
-make(64, name="favicon-64.png")
+src = Image.open(SRC).convert("RGB")
+cropped = src.crop(TILE_BOX)
+
+for size, name in ((64, "favicon-64.png"), (192, "icon-192.png"), (512, "icon-512.png")):
+    tile = cropped.resize((size, size), Image.LANCZOS).convert("RGBA")
+    tile.putalpha(rounded_mask(size))
+    tile.save(OUT / name)
+
+# Maskable icon: keep the full marble tile inside the 80% safe zone on original dark slate.
+maskable = src.crop(MASKABLE_BOX).resize((512, 512), Image.LANCZOS)
+maskable.save(OUT / "icon-maskable-512.png")
+
+# Apple touch icon: opaque warm cream square so iOS corner-clipping never shows dark corners.
+apple_bg = Image.new("RGB", (180, 180), CREAM_BG)
+apple_tile = cropped.resize((180, 180), Image.LANCZOS).convert("RGBA")
+apple_tile.putalpha(rounded_mask(180))
+apple_bg.paste(apple_tile, (0, 0), apple_tile)
+apple_bg.save(OUT / "apple-touch-icon.png")
+
 print("icons written to", OUT)
