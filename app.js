@@ -93,7 +93,7 @@
       version: 2,
       habits: [],
       records: {},
-      settings: { theme: 'system', weekStart: 1, seasonFx: true, selected: 'all', lastBackupAt: null, backupSnoozeUntil: null, createdAt: Date.now() },
+      settings: { theme: 'system', weekStart: 1, seasonFx: true, locked: false, selected: 'all', lastBackupAt: null, backupSnoozeUntil: null, createdAt: Date.now() },
     };
   }
 
@@ -129,6 +129,7 @@
     if (!['system', 'light', 'dark'].includes(s.theme)) s.theme = 'system';
     s.weekStart = Number(s.weekStart) === 0 ? 0 : 1;
     s.seasonFx = s.seasonFx !== false;
+    s.locked = !!s.locked;
     if (s.selected !== 'all' && !out.habits.some((h) => h.id === s.selected)) s.selected = 'all';
     return out;
   }
@@ -183,6 +184,7 @@
     picker: $('#habitPicker'),
     period: $('#periodLabel'),
     modeSwitch: $('#modeSwitch'),
+    lockBtn: $('#lockBtn'),
     themeBtn: $('#themeBtn'),
     installBtn: $('#installBtn'),
     banner: $('#backupBanner'),
@@ -378,6 +380,27 @@
     const m = ui.mode === 'month' ? ui.month : now().getMonth();
     window.TesseraSeasons.set({ season: seasonOf(m), theme: resolvedTheme(), enabled: data.settings.seasonFx });
   }
+  function applyLock() {
+    const locked = !!data.settings.locked;
+    document.documentElement.dataset.locked = locked ? '1' : '0';
+    el.lockBtn.innerHTML = icon(locked ? 'lock' : 'lock-open');
+    el.lockBtn.classList.toggle('locked', locked);
+    el.lockBtn.setAttribute('aria-pressed', String(locked));
+    el.lockBtn.title = locked ? '已锁定（点击解锁）' : '锁定打卡（防误触）';
+  }
+  function nudgeLock() {
+    el.lockBtn.classList.remove('shake');
+    void el.lockBtn.offsetWidth;
+    el.lockBtn.classList.add('shake');
+    toast('已锁定，点击右上角小锁解锁');
+  }
+  function toggleLock() {
+    data.settings.locked = !data.settings.locked;
+    save();
+    if (data.settings.locked) closePopover();
+    applyLock();
+    toast(data.settings.locked ? '已锁定，防止误触' : '已解锁');
+  }
   function applyTheme() {
     const r = resolvedTheme();
     document.documentElement.dataset.theme = r;
@@ -385,6 +408,7 @@
     el.themeBtn.innerHTML = icon(r === 'dark' ? 'moon' : 'sun');
     $$('#weekSeg button').forEach((b) => b.classList.toggle('on', Number(b.dataset.week) === data.settings.weekStart));
     $$('#seasonSeg button').forEach((b) => b.classList.toggle('on', (b.dataset.seasonFx === '1') === data.settings.seasonFx));
+    applyLock();
     syncSeason();
   }
   darkMQ.addEventListener('change', () => { if (data.settings.theme === 'system') applyTheme(); });
@@ -470,7 +494,7 @@
 
   function toggle(hid, k) {
     const h = habitById(hid);
-    if (k > currentToday || !h) return;
+    if (data.settings.locked || k > currentToday || !h) return;
     const rec = (data.records[hid] = data.records[hid] || {});
     const added = !rec[k];
     if (added) rec[k] = 1; else delete rec[k];
@@ -496,6 +520,7 @@
 
   function onDayClick(k, cell) {
     if (k > currentToday) return;
+    if (data.settings.locked) { nudgeLock(); return; }
     const sel = selected();
     if (sel !== 'all') return toggle(sel, k);
     if (data.habits.length === 1) return toggle(data.habits[0].id, k);
@@ -758,7 +783,7 @@
       buttons: [{ label: '取消', value: false }, { label: '清空', value: true, kind: 'danger solid' }],
     });
     if (!ok) return;
-    const keep = { theme: data.settings.theme, weekStart: data.settings.weekStart, seasonFx: data.settings.seasonFx };
+    const keep = { theme: data.settings.theme, weekStart: data.settings.weekStart, seasonFx: data.settings.seasonFx, locked: false };
     data = defaultData();
     Object.assign(data.settings, keep);
     save();
@@ -856,6 +881,7 @@
     const b = e.target.closest('[data-mode]');
     if (b) setMode(b.dataset.mode);
   });
+  el.lockBtn.addEventListener('click', toggleLock);
   el.themeBtn.addEventListener('click', () => {
     data.settings.theme = resolvedTheme() === 'dark' ? 'light' : 'dark';
     save();
@@ -963,6 +989,7 @@
     else if (k === 't' || k === 'T') goToday();
     else if (k === 'm' || k === 'M') setMode('month');
     else if (k === 'y' || k === 'Y') setMode('year');
+    else if (k === 'l' || k === 'L') toggleLock();
     else if (k === '0' && data.habits.length) selectHabit('all');
     else if (/^[1-9]$/.test(k) && data.habits[Number(k) - 1]) selectHabit(data.habits[Number(k) - 1].id);
   });

@@ -1,6 +1,6 @@
 // Offline support: serve from cache immediately, refresh the cache in the background.
 // New versions therefore show up on the next launch after an update is pushed.
-const CACHE = 'tessera-v4';
+const CACHE = 'tessera-v5';
 const ASSETS = [
   './',
   './index.html',

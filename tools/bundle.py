@@ -24,6 +24,7 @@ html = html.replace('<script src="app.js"></script>', f"<script>\n{js}\n</script
 html = re.sub(r'\s*<link rel="manifest"[^>]*>', "", html)
 html = re.sub(r'\s*<link rel="shortcut icon"[^>]*>', "", html)
 html = re.sub(r'\s*<link rel="apple-touch-icon"[^>]*>', "", html)
+html = html.replace("icons/favicon-64.png?v=5", icon64).replace("icons/icon-192.png?v=5", icon192)
 html = html.replace("icons/favicon-64.png?v=4", icon64).replace("icons/icon-192.png?v=4", icon192)
 html = html.replace("icons/favicon-64.png", icon64).replace("icons/icon-192.png", icon192)
 

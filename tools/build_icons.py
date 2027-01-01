@@ -30,7 +30,7 @@ star heart smile feather timer
 # Icons used by the interface itself.
 UI_ICONS = """
 layout-grid check sun moon settings chevron-left chevron-right chevron-down
-plus calendar calendar-range download upload trash-2 pencil x
+plus calendar calendar-range download upload trash-2 pencil x lock lock-open
 """.split()
 
 

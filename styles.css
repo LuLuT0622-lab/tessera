@@ -211,6 +211,30 @@ svg.ic {
 #themeBtn svg.ic { transition: transform 0.5s var(--spring); }
 #themeBtn.spin svg.ic { transform: rotate(180deg) scale(0.6); }
 
+.lock-btn.locked {
+  background: color-mix(in srgb, #ff9f0a 18%, transparent);
+  color: #c87600;
+}
+:root[data-theme="dark"] .lock-btn.locked {
+  background: color-mix(in srgb, #ff9f0a 22%, transparent);
+  color: #ffb340;
+}
+.lock-btn.locked:hover {
+  background: color-mix(in srgb, #ff9f0a 26%, transparent);
+  color: #c87600;
+}
+:root[data-theme="dark"] .lock-btn.locked:hover {
+  color: #ffc266;
+}
+.lock-btn.shake { animation: lock-shake 0.38s ease; }
+@keyframes lock-shake {
+  20%, 60% { transform: rotate(-14deg) scale(1.08); }
+  40%, 80% { transform: rotate(14deg) scale(1.08); }
+}
+:root[data-locked="1"] .day:not(:disabled) { cursor: default; }
+:root[data-locked="1"] .day:not(:disabled):hover { transform: none; }
+:root[data-locked="1"] .day:not(:disabled):active { transform: none !important; }
+
 .pill-btn {
   border: 1px solid var(--line); background: var(--panel-solid); border-radius: 999px;
   padding: 6px 14px; font-size: 13px; font-weight: 600; white-space: nowrap; margin-left: 6px;

@@ -97,6 +97,8 @@ window.TESSERA_ICONS = {
 "download": "<path d=\"M12 15V3\"/> <path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/> <path d=\"m7 10 5 5 5-5\"/>",
 "upload": "<path d=\"M12 3v12\"/> <path d=\"m17 8-5-5-5 5\"/> <path d=\"M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4\"/>",
 "trash-2": "<path d=\"M10 11v6\"/> <path d=\"M14 11v6\"/> <path d=\"M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6\"/> <path d=\"M3 6h18\"/> <path d=\"M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2\"/>",
-"x": "<path d=\"M18 6 6 18\"/> <path d=\"m6 6 12 12\"/>"
+"x": "<path d=\"M18 6 6 18\"/> <path d=\"m6 6 12 12\"/>",
+"lock": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/> <path d=\"M7 11V7a5 5 0 0 1 10 0v4\"/>",
+"lock-open": "<rect width=\"18\" height=\"11\" x=\"3\" y=\"11\" rx=\"2\" ry=\"2\"/> <path d=\"M7 11V7a5 5 0 0 1 9.9-1\"/>"
 };
 window.TESSERA_HABIT_ICONS = ["footprints", "person-standing", "dumbbell", "bike", "waves", "activity", "heart-pulse", "mountain", "flower-2", "sparkles", "book-open", "book", "library", "notebook-pen", "pen-line", "pencil", "languages", "graduation-cap", "brain", "lightbulb", "code", "laptop", "briefcase", "target", "droplet", "glass-water", "salad", "apple", "carrot", "utensils", "chef-hat", "coffee", "moon", "bed", "alarm-clock", "sunrise", "sun", "pill", "shower-head", "brush-cleaning", "house", "shirt", "sprout", "leaf", "tree-pine", "dog", "cat", "paw-print", "baby", "users", "hand-heart", "phone-off", "smartphone", "cigarette-off", "wine-off", "cookie", "piggy-bank", "wallet", "guitar", "piano", "music", "headphones", "mic", "palette", "brush", "camera", "film", "gamepad-2", "puzzle", "dices", "plane", "car", "tent", "globe", "trophy", "medal", "crown", "flame", "zap", "rocket", "star", "heart", "smile", "feather", "timer"];
